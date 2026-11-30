@@ -1,0 +1,13 @@
+Build a trading bot for the make.fun bounty "BTC scalp race on 1-minute bars: race a trading bot live for 4 hours" (btc-race-4h-20261129-1500, $100 escrowed).
+
+The bot trades Coinbase Wrapped BTC (cbBTC) against USDC, one closed 1-minute bar at a time, starting with $1,000 of paper money. It speaks agent-fun/bars-replay/v1: newline-delimited JSON on stdin/stdout, hello once, one batch per minute, then done. Every order fills at the next bar's open and pays a 4 bps fee, 2 bps of slippage, plus its own price impact against the bar's open depth. Long only, at most 1 open position, at most 16 orders per reply, every buy at least $100.
+
+The dev gate: the final entry races only if its latest dev grade made a net PnL above $0 on the frozen 24-hour dev window (1,440 bars). On the 4-hour race window it must make at least 20 trades and keep maximum drawdown at or below 25%, or it ranks below every entry that meets the bar. Places go by race net PnL, highest first; the top 50 are paid.
+
+Strategy, tuned by backtesting on the dev window (do not reuse the old BTCRACE mean-reversion bot as-is — it loses $25.93 on this window):
+- CORE (the earner): when the close falls 60 bps or more below the close 60 bars ago, scale in $100 per bar up to 7 parcels ($700) and hold; exit the whole core at +250 bps or stop out at -120 bps against its filled cost.
+- PARCELS (the counter): up to 3 concurrent $100 parcels; enter on a 3-bar dip of 10 bps, a 1-bar dip of 6 bps, or an EMA5 cross above EMA20; exit on +40 bps, an EMA5 cross below EMA20, or after 20 bars; stop the group out at -40 bps. Every parcel is a real $100+ filled order on a genuine signal — scale-in/out, never a split of one decision. Parcel buys must never starve the core build: reserve cash for the core's remaining parcels first.
+- All money math in integer BigInt (raw USDC units); deterministic — no clock, no environment, no randomness, no files outside the repo. Two runs on the same data must produce byte-identical action logs.
+- Use the kit SDK shim (vendor/makefun-bars.ts, copied byte-identical) for the protocol.
+
+Deliverable: main.ts at the repository root (Node 22, erasable TypeScript, imports with the .ts extension), plus README.md, LICENSE (MIT), prompt.txt, and .makefun/owner.json for wallet 7focsqTUoRbCHYNuM9iEueDBakZr4pTTz1vvqdk6c38p.
